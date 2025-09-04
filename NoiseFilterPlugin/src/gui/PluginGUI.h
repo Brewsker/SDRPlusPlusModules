@@ -1,23 +1,19 @@
 /**
  * @file PluginGUI.h
- * @brief Dear ImGui interface for the Noise Filter plugin
+ * @brief Minimal GUI interface for the Noise Filter plugin (no external dependencies)
  * @author Your Name
  * @date 2025
  */
 
 #pragma once
 
-#include <imgui.h>
 #include <string>
 
 // Forward declaration
 class NoiseFilter;
 
 /**
- * @brief GUI interface for the Noise Filter plugin
- * 
- * This class provides the Dear ImGui interface for controlling
- * the noise filter parameters and displaying status information.
+ * @brief Minimal GUI interface for the Noise Filter plugin
  */
 class PluginGUI {
 public:
@@ -34,56 +30,27 @@ public:
     ~PluginGUI();
 
     /**
-     * @brief Draw the GUI
-     * Call this from the module's menuHandler()
+     * @brief Set the VFO (placeholder)
+     */
+    void setVFO(void* vfo);
+
+    /**
+     * @brief Check if VFO is valid (placeholder)
+     */
+    bool isVFOValid() const;
+
+    /**
+     * @brief Update GUI from filter state
+     */
+    void updateFromFilter();
+
+    /**
+     * @brief Draw the GUI (placeholder for now)
      */
     void draw();
 
     /**
-     * @brief Set the menu width
-     * @param width Menu width in pixels
-     */
-    void setMenuWidth(float width) { menuWidth = width; }
-
-    /**
-     * @brief Register waterfall VFO for bandwidth control
-     * @param vfo Pointer to VFO instance
-     */
-    void registerWaterfallVFO(void* vfo) { this->vfo = vfo; }
-
-    /**
-     * @brief Get current bandwidth setting
-     * @return Bandwidth in Hz
-     */
-    double getBandwidth() const { return bandwidth; }
-
-    /**
-     * @brief Check if settings have changed since last call
-     * @return true if settings changed
-     */
-    bool hasSettingsChanged();
-
-    /**
-     * @brief Get current filter type setting
-     * @return Filter type index
-     */
-    int getFilterType() const { return filterType; }
-
-    /**
-     * @brief Get current threshold setting
-     * @return Threshold in dB
-     */
-    float getThreshold() const { return threshold; }
-
-    /**
-     * @brief Get current strength setting
-     * @return Strength (0.0 to 1.0)
-     */
-    float getStrength() const { return strength; }
-
-private:
-    /**
-     * @brief Draw filter type selection
+     * @brief Draw filter type control
      */
     void drawFilterTypeControl();
 
@@ -108,40 +75,52 @@ private:
     void drawStatusDisplay();
 
     /**
-     * @brief Draw advanced settings
+     * @brief Check if settings have changed since last call
      */
-    void drawAdvancedSettings();
+    bool hasSettingsChanged();
 
+    /**
+     * @brief Get current filter type
+     */
+    int getFilterType() const;
+
+    /**
+     * @brief Get current threshold
+     */
+    float getThreshold() const;
+
+    /**
+     * @brief Get current strength
+     */
+    float getStrength() const;
+
+    /**
+     * @brief Set filter type
+     */
+    void setFilterType(int type);
+
+    /**
+     * @brief Set threshold
+     */
+    void setThreshold(float thresh);
+
+    /**
+     * @brief Set strength
+     */
+    void setStrength(float str);
+
+private:
     std::string moduleName;
     NoiseFilter* noiseFilter;
-    void* vfo; // VFOManager::VFO pointer
+    void* vfo = nullptr;
     
-    // GUI state
-    float menuWidth{300.0f};
-    bool settingsChanged{false};
-    bool showAdvanced{false};
+    // Basic state variables
+    int filterType = 0;
+    float threshold = 0.1f;
+    float strength = 0.5f;
     
-    // Filter parameters
-    int filterType{0};
-    float threshold{-60.0f};
-    float strength{0.5f};
-    double bandwidth{12000.0};
-    
-    // Previous values for change detection
-    int lastFilterType{0};
-    float lastThreshold{-60.0f};
-    float lastStrength{0.5f};
-    
-    // Filter type names
-    static constexpr const char* filterTypeNames[] = {
-        "Spectral Subtraction",
-        "Adaptive Filter", 
-        "Noise Blanker",
-        "Frequency Domain"
-    };
-    
-    // Status information
-    float signalLevel{0.0f};
-    float noiseLevel{0.0f};
-    float snrEstimate{0.0f};
+    // Last values for change detection
+    int lastFilterType = 0;
+    float lastThreshold = 0.1f;
+    float lastStrength = 0.5f;
 };

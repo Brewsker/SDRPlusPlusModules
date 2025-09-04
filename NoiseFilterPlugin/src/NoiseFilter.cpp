@@ -9,9 +9,14 @@
 #include <cstring>
 #include <cmath>
 #include <algorithm>
-#include <spdlog/spdlog.h>
+#include <iostream> // Temporary replacement for spdlog
 
-NoiseFilter::NoiseFilter() : dsp::Processor<dsp::complex_t, dsp::complex_t>(&input, &output) {
+// Temporary logging macros (replace with spdlog when available)
+#define spdlog_info(msg, ...) std::cout << "[INFO] " << msg << std::endl
+#define spdlog_error(msg, ...) std::cerr << "[ERROR] " << msg << std::endl
+#define spdlog_debug(msg, ...) std::cout << "[DEBUG] " << msg << std::endl
+
+NoiseFilter::NoiseFilter() : Processor<dsp::complex_t, dsp::complex_t>(&input, &output) {
     processingBuffer = nullptr;
     magnitudeBuffer = nullptr;
     phaseBuffer = nullptr;
@@ -42,21 +47,21 @@ bool NoiseFilter::init(double sampleRate) {
         std::memset(adaptiveCoeffs, 0, adaptiveLength * sizeof(float));
         std::memset(delayLine, 0, adaptiveLength * sizeof(float));
         
-        // Initialize noise blanker
-        noiseBlanker = std::make_unique<dsp::NoiseBlanker<dsp::complex_t>>();
-        noiseBlanker->init(nullptr, 5.0f, sampleRate / 1000.0f); // 5dB threshold, 1ms blanking
+        // TODO: Initialize noise blanker and band-pass filter when SDR++ DSP is available
+        // noiseBlanker = std::make_unique<dsp::NoiseBlanker<dsp::complex_t>>();
+        // noiseBlanker->init(nullptr, 5.0f, sampleRate / 1000.0f); // 5dB threshold, 1ms blanking
         
-        // Initialize band-pass filter (example: 300Hz - 3000Hz for voice)
-        auto taps = dsp::taps::bandPass<float>(300.0f, 3000.0f, 4000.0f, sampleRate);
-        bandPassFilter = std::make_unique<dsp::filter::FIR<dsp::complex_t, float>>();
-        bandPassFilter->init(nullptr, taps);
+        // TODO: Initialize band-pass filter (example: 300Hz - 3000Hz for voice)
+        // auto taps = dsp::taps::bandPass<float>(300.0f, 3000.0f, 4000.0f, sampleRate);
+        // bandPassFilter = std::make_unique<dsp::filter::FIR<dsp::complex_t, float>>();
+        // bandPassFilter->init(nullptr, taps);
         
         initialized = true;
-        spdlog::info("NoiseFilter: Initialized successfully with sample rate {:.0f} Hz", sampleRate);
+        spdlog_info("NoiseFilter: Initialized successfully with sample rate " << sampleRate << " Hz");
         return true;
         
     } catch (const std::exception& e) {
-        spdlog::error("NoiseFilter: Failed to initialize - {}", e.what());
+        spdlog_error("NoiseFilter: Failed to initialize - " << e.what());
         return false;
     }
 }
@@ -64,7 +69,7 @@ bool NoiseFilter::init(double sampleRate) {
 void NoiseFilter::setFilterType(FilterType type) {
     filterType = type;
     updateFilterParameters();
-    spdlog::info("NoiseFilter: Set filter type to {}", static_cast<int>(type));
+    spdlog_info("NoiseFilter: Set filter type to " << static_cast<int>(type));
 }
 
 void NoiseFilter::setThreshold(float threshold) {
@@ -79,18 +84,18 @@ void NoiseFilter::setStrength(float strength) {
 
 void NoiseFilter::start() {
     if (!initialized) {
-        spdlog::error("NoiseFilter: Cannot start - not initialized");
+        spdlog_error("NoiseFilter: Cannot start - not initialized");
         return;
     }
     
     reset();
-    dsp::Processor<dsp::complex_t, dsp::complex_t>::start();
-    spdlog::info("NoiseFilter: Started processing");
+    Processor<dsp::complex_t, dsp::complex_t>::start();
+    spdlog_info("NoiseFilter: Started processing");
 }
 
 void NoiseFilter::stop() {
-    dsp::Processor<dsp::complex_t, dsp::complex_t>::stop();
-    spdlog::info("NoiseFilter: Stopped processing");
+    Processor<dsp::complex_t, dsp::complex_t>::stop();
+    spdlog_info("NoiseFilter: Stopped processing");
 }
 
 void NoiseFilter::reset() {
@@ -107,7 +112,7 @@ void NoiseFilter::reset() {
         std::memset(delayLine, 0, adaptiveLength * sizeof(float));
     }
     
-    spdlog::debug("NoiseFilter: Reset filter state");
+    spdlog_debug("NoiseFilter: Reset filter state");
 }
 
 int NoiseFilter::process(int count) {
@@ -118,6 +123,10 @@ int NoiseFilter::process(int count) {
     // Get input samples
     dsp::complex_t* inputSamples = input.readBuf;
     dsp::complex_t* outputSamples = output.writeBuf;
+    
+    if (!inputSamples || !outputSamples) {
+        return 0; // Safety check
+    }
     
     // Apply the selected filter type
     switch (filterType.load()) {
@@ -158,7 +167,7 @@ void NoiseFilter::applySpectralSubtraction(dsp::complex_t* input, dsp::complex_t
     
     for (int i = 0; i < count; i++) {
         // Calculate signal power
-        float signalPower = input[i].re * input[i].re + input[i].im * input[i].im;
+        float signalPower = input[i].real() * input[i].real() + input[i].imag() * input[i].imag();
         float signalMagnitude = std::sqrt(signalPower);
         
         // Update noise floor estimation
@@ -180,8 +189,7 @@ void NoiseFilter::applySpectralSubtraction(dsp::complex_t* input, dsp::complex_t
             
             // Preserve phase, modify magnitude
             float scale = cleanMagnitude / signalMagnitude;
-            output[i].re = input[i].re * scale;
-            output[i].im = input[i].im * scale;
+            output[i] = dsp::complex_t(input[i].real() * scale, input[i].imag() * scale);
         } else {
             output[i] = input[i];
         }
@@ -193,8 +201,8 @@ void NoiseFilter::applyAdaptiveFilter(dsp::complex_t* input, dsp::complex_t* out
     
     for (int i = 0; i < count; i++) {
         // Convert complex to real for adaptive filter (process I and Q separately)
-        float inputReal = input[i].re;
-        float inputImag = input[i].im;
+        float inputReal = input[i].real();
+        float inputImag = input[i].imag();
         
         // Process real part
         float outputReal = 0.0f;
@@ -215,40 +223,53 @@ void NoiseFilter::applyAdaptiveFilter(dsp::complex_t* input, dsp::complex_t* out
         delayLine[0] = inputReal;
         
         // Simple pass-through for imaginary part (or apply similar processing)
-        output[i].re = inputReal - outputReal * currentStrength;
-        output[i].im = inputImag; // Simplified - could apply same adaptive filtering
+        output[i] = dsp::complex_t(inputReal - outputReal * currentStrength, inputImag);
     }
 }
 
 void NoiseFilter::applyNoiseBlanker(dsp::complex_t* input, dsp::complex_t* output, int count) {
-    if (noiseBlanker) {
-        // Update threshold based on user setting
-        float thresholdLinear = std::pow(10.0f, threshold.load() / 20.0f);
-        noiseBlanker->setThreshold(thresholdLinear * strength.load());
+    float currentThreshold = threshold.load();
+    float currentStrength = strength.load();
+    
+    // Simple threshold-based noise blanking implementation
+    float thresholdLinear = std::pow(10.0f, currentThreshold / 20.0f);
+    
+    for (int i = 0; i < count; i++) {
+        float magnitude = std::abs(input[i]);
         
-        // Process through noise blanker
-        noiseBlanker->process(count, input, output);
-    } else {
-        // Fallback to pass-through
-        std::memcpy(output, input, count * sizeof(dsp::complex_t));
+        if (magnitude > thresholdLinear * currentStrength) {
+            // Blank the sample (set to zero or attenuate)
+            output[i] = input[i] * (1.0f - currentStrength);
+        } else {
+            output[i] = input[i];
+        }
     }
+    
+    // TODO: Replace with actual SDR++ noise blanker when available
+    // if (noiseBlanker) {
+    //     float thresholdLinear = std::pow(10.0f, threshold.load() / 20.0f);
+    //     noiseBlanker->setThreshold(thresholdLinear * strength.load());
+    //     noiseBlanker->process(count, input, output);
+    // }
 }
 
 void NoiseFilter::applyFrequencyDomainFilter(dsp::complex_t* input, dsp::complex_t* output, int count) {
-    if (bandPassFilter) {
-        // Apply band-pass filter
-        bandPassFilter->process(count, input, output);
-        
-        // Apply additional gain reduction based on strength setting
-        float gain = 1.0f - 0.5f * strength.load();
-        for (int i = 0; i < count; i++) {
-            output[i].re *= gain;
-            output[i].im *= gain;
-        }
-    } else {
-        // Fallback to pass-through
-        std::memcpy(output, input, count * sizeof(dsp::complex_t));
+    // Simple gain-based filtering (placeholder for proper frequency domain filtering)
+    float gain = 1.0f - 0.5f * strength.load();
+    
+    for (int i = 0; i < count; i++) {
+        output[i] = input[i] * gain;
     }
+    
+    // TODO: Replace with actual band-pass filter when SDR++ DSP is available
+    // if (bandPassFilter) {
+    //     bandPassFilter->process(count, input, output);
+    //     
+    //     float gain = 1.0f - 0.5f * strength.load();
+    //     for (int i = 0; i < count; i++) {
+    //         output[i] *= gain;
+    //     }
+    // }
 }
 
 void NoiseFilter::updateFilterParameters() {
@@ -263,6 +284,5 @@ void NoiseFilter::updateFilterParameters() {
     // Update adaptive filter step size
     mu = 0.0001f + 0.001f * currentStrength;
     
-    spdlog::debug("NoiseFilter: Updated parameters - threshold: {:.1f} dB, strength: {:.2f}", 
-                  currentThreshold, currentStrength);
+    spdlog_debug("NoiseFilter: Updated parameters - threshold: " << currentThreshold << " dB, strength: " << currentStrength);
 }

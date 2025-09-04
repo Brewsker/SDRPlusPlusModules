@@ -1,0 +1,38 @@
+cmake_minimum_required(VERSION 3.13)
+project(noise_filter)
+
+# Collect source files
+file(GLOB_RECURSE SRC "src/*.cpp")
+
+# Remove the old main.cpp and use the new SDR++ version
+list(REMOVE_ITEM SRC "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp")
+list(APPEND SRC "${CMAKE_CURRENT_SOURCE_DIR}/src/main_sdrpp.cpp")
+
+# Include directories
+include_directories("include")
+include_directories("src")
+
+# Create shared library (DLL on Windows, SO on Linux)
+add_library(noise_filter SHARED ${SRC})
+
+# Set output name and properties
+set_target_properties(noise_filter PROPERTIES PREFIX "")
+set_target_properties(noise_filter PROPERTIES OUTPUT_NAME "noise_filter")
+
+# Platform-specific settings
+if(MSVC)
+    set_target_properties(noise_filter PROPERTIES SUFFIX ".dll")
+    target_compile_definitions(noise_filter PRIVATE -D_WIN32_WINNT=0x0601)
+    target_compile_definitions(noise_filter PRIVATE -DNOMINMAX)
+else()
+    set_target_properties(noise_filter PROPERTIES SUFFIX ".so")
+endif()
+
+# Link libraries
+target_link_libraries(noise_filter sdrpp_core)
+
+# Set output directory to match SDR++ modules directory
+set_target_properties(noise_filter PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/modules"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/modules"
+)
