@@ -196,6 +196,15 @@ This workspace follows modern C++ and SDR++ plugin best practices for signal pro
 
 ## 🖥️ Development Environment Notes
 
+### SDR++ Install Location
+- The runtime and source code for SDR++ can be found UP one directory from the project root folder
+- The typical path is C:\Users\brook\OneDrive\Documents\Projects\
+
+### Codebase/Project Organization
+- Keep a clean root to the best of your ability.
+- Use subfolders for modules, DSP components, utilities, and tests
+- Follow consistent naming conventions for files and folders
+
 ### Windows PowerShell Considerations
 - Use `;` instead of `&&` for command chaining in PowerShell (e.g., `cd build; cmake ..` instead of `cd build && cmake ..`)
 - PowerShell syntax differs from bash - avoid bash-specific operators
